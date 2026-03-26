@@ -1,0 +1,2 @@
+# hotel-alert-map
+Yes
