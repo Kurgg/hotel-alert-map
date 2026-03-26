@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hotel Alert Map</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">SerpApi + map filtering + alerts</p>
+          <h1>Hotel scanner with price-triggered notifications</h1>
+          <p class="hero-copy">
+            Search Google Hotels through SerpApi, draw the exact area you care about,
+            and persist watches that notify you when a matching hotel appears or drops in price.
+          </p>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-card">
+            <span>Search engine</span>
+            <strong>Google Hotels / SerpApi</strong>
+          </div>
+          <div class="stat-card">
+            <span>Map mode</span>
+            <strong>Draw rectangle or use visible map</strong>
+          </div>
+          <div class="stat-card">
+            <span>Alerts</span>
+            <strong>Browser + email + webhook</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="grid-layout">
+        <section class="panel controls-panel">
+          <div class="panel-heading">
+            <h2>Search settings</h2>
+            <button id="healthButton" class="ghost-button">Connection check</button>
+          </div>
+
+          <div class="field-group two-cols">
+            <label>
+              Watch name
+              <input id="watchName" type="text" placeholder="Old Town Tallinn under €95" />
+            </label>
+            <label>
+              Location query
+              <div class="inline-row">
+                <input id="locationQuery" type="text" placeholder="Tallinn Old Town hotels" />
+                <button id="goToLocationButton" type="button">Go</button>
+              </div>
+            </label>
+          </div>
+
+          <div class="field-group three-cols">
+            <label>
+              Check-in
+              <input id="checkInDate" type="date" />
+            </label>
+            <label>
+              Check-out
+              <input id="checkOutDate" type="date" />
+            </label>
+            <label>
+              Currency
+              <input id="currency" type="text" value="EUR" maxlength="3" />
+            </label>
+          </div>
+
+          <div class="field-group four-cols">
+            <label>
+              Adults
+              <input id="adults" type="number" min="1" max="12" value="2" />
+            </label>
+            <label>
+              Children
+              <input id="children" type="number" min="0" max="8" value="0" />
+            </label>
+            <label>
+              Min nightly price
+              <input id="minPrice" type="number" min="0" step="1" placeholder="50" />
+            </label>
+            <label>
+              Max nightly price
+              <input id="maxPrice" type="number" min="0" step="1" placeholder="120" />
+            </label>
+          </div>
+
+          <div class="field-group four-cols compact">
+            <label>
+              Country (gl)
+              <input id="gl" type="text" value="ee" maxlength="2" />
+            </label>
+            <label>
+              Language (hl)
+              <input id="hl" type="text" value="en" maxlength="2" />
+            </label>
+            <label>
+              Poll every (sec)
+              <input id="pollSeconds" type="number" min="30" step="15" value="60" />
+            </label>
+            <label>
+              Sort mode
+              <select id="sortBy">
+                <option value="3">Lowest price</option>
+                <option value="8">Highest rating</option>
+                <option value="13">Most reviewed</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="field-group toggles">
+            <label class="toggle">
+              <input id="useVisibleMap" type="checkbox" checked />
+              <span>Use visible map bounds when no rectangle is drawn</span>
+            </label>
+            <label class="toggle">
+              <input id="freeCancellation" type="checkbox" />
+              <span>Free cancellation only</span>
+            </label>
+            <label class="toggle">
+              <input id="noCache" type="checkbox" />
+              <span>Force fresh SerpApi fetch</span>
+            </label>
+          </div>
+
+          <div class="field-group two-cols">
+            <label>
+              Email notification target
+              <input id="emailTarget" type="email" placeholder="you@example.com" />
+            </label>
+            <label>
+              Webhook URL
+              <input id="webhookUrl" type="url" placeholder="Discord / Slack incoming webhook" />
+            </label>
+          </div>
+
+          <div class="button-row">
+            <button id="searchButton" class="primary-button">Search now</button>
+            <button id="saveWatchButton" class="secondary-button">Save watch</button>
+            <button id="requestNotificationButton" class="ghost-button">Enable browser alerts</button>
+          </div>
+
+          <div class="hint-box">
+            <strong>How the map works</strong>
+            <p>
+              Use the location field to move the map, then draw a rectangle to define the area.
+              The app filters hotel GPS coordinates against that box after SerpApi returns results.
+            </p>
+          </div>
+        </section>
+
+        <section class="panel map-panel">
+          <div class="panel-heading">
+            <h2>Area selection</h2>
+            <span id="boundsLabel">No custom area selected</span>
+          </div>
+          <div id="map"></div>
+        </section>
+
+        <section class="panel results-panel">
+          <div class="panel-heading">
+            <h2>Live results</h2>
+            <span id="resultsMeta">0 matches</span>
+          </div>
+          <div id="resultsGrid" class="results-grid empty-state">
+            Run a search to see matching hotels here.
+          </div>
+        </section>
+
+        <section class="panel watches-panel">
+          <div class="panel-heading">
+            <h2>Saved watches</h2>
+            <span>Persistent server-side polling</span>
+          </div>
+          <div id="watchesList" class="stack-list empty-state">No watches saved yet.</div>
+        </section>
+
+        <section class="panel events-panel">
+          <div class="panel-heading">
+            <h2>Alert feed</h2>
+            <span>New matches and price drops</span>
+          </div>
+          <div id="eventsList" class="stack-list empty-state">No alert events yet.</div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>
